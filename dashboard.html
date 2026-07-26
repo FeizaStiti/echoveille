@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tableau de bord — EchoVeille</title>
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand-block"><img src="/img/logo.png" alt="DMS — Digital Medical Systems"></div>
+    <ul class="nav-list">
+      <li><a href="dashboard.html" class="active">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="12" width="8" height="9" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>
+        Tableau de bord
+      </a></li>
+      <li><a href="echographes.html">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M6 8c1 2 2-2 3 0s2-2 3 0 2-2 3 0 2-2 3 0"/></svg>
+        Échographes
+      </a></li>
+      <li><a href="contrats.html">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 9h18M8 3v4M16 3v4"/><path d="M8 14l2.5 2.5L16 11"/></svg>
+        Contrats de maintenance
+      </a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <button class="logout-btn" data-logout>Se déconnecter</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <h1>Tableau de bord</h1>
+        <p>Vue d'ensemble du parc d'échographes et des maintenances à venir</p>
+      </div>
+    </div>
+    <div class="echo-wave" style="margin-bottom:24px;"></div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-value" id="statEcho">—</div><div class="stat-label">Échographes suivis</div></div>
+      <div class="stat-card"><div class="stat-value" id="statEtab">—</div><div class="stat-label">Établissements clients</div></div>
+      <div class="stat-card"><div class="stat-value" id="statContrats">—</div><div class="stat-label">Contrats actifs</div></div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <h3>⏰ Maintenances à venir sous 48h</h3>
+        <span class="badge badge-amber" id="alertCount">0</span>
+      </div>
+      <div class="section-body" id="alertList"><div class="empty-state">Chargement…</div></div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <h3>🔴 Maintenances en retard</h3>
+        <span class="badge badge-red" id="lateCount">0</span>
+      </div>
+      <div class="section-body" id="lateList"><div class="empty-state">Chargement…</div></div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+async function load() {
+  try {
+    const data = await api('dashboard');
+    document.getElementById('statEcho').textContent = data.stats.echographes;
+    document.getElementById('statEtab').textContent = data.stats.etablissements;
+    document.getElementById('statContrats').textContent = data.stats.contrats_actifs;
+
+    renderAlertList('alertList', 'alertCount', data.alertes_48h, 'badge-amber');
+    renderAlertList('lateList', 'lateCount', data.retards, 'badge-red');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function renderAlertList(listId, countId, items, badgeClass) {
+  document.getElementById(countId).textContent = items.length;
+  const el = document.getElementById(listId);
+  if (items.length === 0) {
+    el.innerHTML = '<div class="empty-state">Rien à signaler pour le moment.</div>';
+    return;
+  }
+  el.innerHTML = items.map((m) => `
+    <div class="alert-row">
+      <div>
+        <div class="who">${m.marque} ${m.type_appareil} — ${m.etablissement_nom}</div>
+        <div class="meta">S/N ${m.numero_serie} · Visite ${m.numero_visite} · ${m.type_contrat === 'preventif' ? 'Contrat préventif' : 'Contrat tout risque'}</div>
+      </div>
+      <span class="badge ${badgeClass}">${formatDate(m.date_prevue)}</span>
+    </div>
+  `).join('');
+}
+
+load();
+</script>
+</body>
+</html>
