@@ -24,8 +24,13 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 9h18M8 3v4M16 3v4"/><path d="M8 14l2.5 2.5L16 11"/></svg>
         Contrats de maintenance
       </a></li>
+      <li><a href="equipe.html">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="8.5" r="2.6"/><path d="M15.5 14.2c2.7.4 4.8 2.6 5 5.8"/></svg>
+        Équipe
+      </a></li>
     </ul>
     <div class="sidebar-footer">
+      <div data-whoami style="font-size:12px; color:#9fb0cf; margin-bottom:10px; text-align:center;"></div>
       <button class="logout-btn" data-logout>Se déconnecter</button>
     </div>
   </aside>
@@ -178,9 +183,9 @@ function statutLabel(s) { return { actif: 'Actif', expire: 'Expiré', renouvele:
 
 // --- Modal ajout ---
 const addModal = document.getElementById('addModal');
-document.getElementById('openAddBtn').addEventListener('click', () => addModal.classList.add('open'));
-document.getElementById('closeAddModal').addEventListener('click', () => addModal.classList.remove('open'));
-document.getElementById('cancelAddBtn').addEventListener('click', () => addModal.classList.remove('open'));
+document.getElementById('openAddBtn').addEventListener('click', () => { resetContractModalToCreateMode(); addModal.classList.add('open'); });
+document.getElementById('closeAddModal').addEventListener('click', () => { addModal.classList.remove('open'); resetContractModalToCreateMode(); });
+document.getElementById('cancelAddBtn').addEventListener('click', () => { addModal.classList.remove('open'); resetContractModalToCreateMode(); });
 
 document.querySelectorAll('.radio-card').forEach((card) => {
   card.addEventListener('click', () => {
@@ -206,25 +211,36 @@ document.getElementById('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('submitAddBtn');
   btn.disabled = true;
-  btn.textContent = 'Création…';
+  btn.textContent = editingContratId ? 'Enregistrement…' : 'Création…';
   try {
-    const payload = {
-      echographe_id: document.getElementById('echographe_id').value,
-      type_contrat: document.querySelector('input[name=type_contrat]:checked').value,
-      frequence_par_an: Number(document.getElementById('frequence_par_an').value),
-      date_premiere_maintenance: document.getElementById('date_premiere_maintenance').value,
-    };
-    await api('contrats', { method: 'POST', body: JSON.stringify(payload) });
-    showToast('Contrat créé et planning généré.');
+    if (editingContratId) {
+      const payload = {
+        action: 'modifier',
+        contrat_id: editingContratId,
+        type_contrat: document.querySelector('input[name=type_contrat]:checked').value,
+        frequence_par_an: Number(document.getElementById('frequence_par_an').value),
+        date_premiere_maintenance: document.getElementById('date_premiere_maintenance').value,
+      };
+      await api('contrats', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Contrat modifié, planning régénéré.');
+    } else {
+      const payload = {
+        echographe_id: document.getElementById('echographe_id').value,
+        type_contrat: document.querySelector('input[name=type_contrat]:checked').value,
+        frequence_par_an: Number(document.getElementById('frequence_par_an').value),
+        date_premiere_maintenance: document.getElementById('date_premiere_maintenance').value,
+      };
+      await api('contrats', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Contrat créé et planning généré.');
+    }
     addModal.classList.remove('open');
-    document.getElementById('addForm').reset();
-    document.getElementById('previewWrap').style.display = 'none';
+    resetContractModalToCreateMode();
     loadContrats();
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Créer le contrat';
+    btn.textContent = editingContratId ? 'Enregistrer les modifications' : 'Créer le contrat';
   }
 });
 
@@ -261,6 +277,8 @@ async function openDetail(id) {
     `;
     document.getElementById('detailFoot').innerHTML = `
       <button class="btn btn-secondary" onclick="detailModal.classList.remove('open')">Fermer</button>
+      <button class="btn btn-ghost" onclick="deleteContract('${id}')">Supprimer</button>
+      <button class="btn btn-secondary" onclick="openEditContract('${id}')">Modifier</button>
       <button class="btn btn-primary" onclick="renewContract('${id}')">Renouveler le contrat</button>
     `;
   } catch (e) {
@@ -288,8 +306,55 @@ async function renewContract(contratId) {
   } catch (e) { showToast(e.message, 'error'); }
 }
 
+async function deleteContract(contratId) {
+  if (!confirm('Supprimer ce contrat et tout son planning de maintenance ? Cette action est définitive.')) return;
+  try {
+    await api('contrats', { method: 'POST', body: JSON.stringify({ action: 'supprimer', contrat_id: contratId }) });
+    showToast('Contrat supprimé.');
+    detailModal.classList.remove('open');
+    loadContrats();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+let editingContratId = null;
+
+async function openEditContract(contratId) {
+  try {
+    const c = await api(`contrats?id=${contratId}`);
+    editingContratId = contratId;
+    document.querySelector('#addModal .modal-head h3').textContent = 'Modifier le contrat';
+    document.getElementById('submitAddBtn').textContent = 'Enregistrer les modifications';
+    document.getElementById('echographe_id').closest('.field').style.display = 'none';
+
+    document.querySelectorAll('.radio-card').forEach((card) => {
+      const match = card.dataset.value === c.type_contrat;
+      card.classList.toggle('selected', match);
+      card.querySelector('input').checked = match;
+    });
+    document.getElementById('frequence_par_an').value = c.frequence_par_an;
+    document.getElementById('date_premiere_maintenance').value = c.date_premiere_maintenance.slice(0, 10);
+    updatePreview();
+
+    detailModal.classList.remove('open');
+    addModal.classList.add('open');
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+function resetContractModalToCreateMode() {
+  editingContratId = null;
+  document.querySelector('#addModal .modal-head h3').textContent = 'Ajouter un contrat de maintenance';
+  document.getElementById('submitAddBtn').textContent = 'Créer le contrat';
+  document.getElementById('echographe_id').closest('.field').style.display = '';
+  document.getElementById('addForm').reset();
+  document.getElementById('previewWrap').style.display = 'none';
+}
+
 loadEchoOptions();
-loadContrats();
+loadContrats().then(() => {
+  const params = new URLSearchParams(window.location.search);
+  const openId = params.get('open');
+  if (openId) openDetail(openId);
+});
 </script>
 </body>
 </html>
