@@ -10,8 +10,13 @@ async function api(path, options = {}) {
     window.location.href = '/login.html';
     return Promise.reject(new Error('Session expirée'));
   }
-  const isJson = (res.headers.get('content-type') || '').includes('application/json');
-  const raw = isJson ? await res.json() : await res.text();
+  const text = await res.text();
+  let raw;
+  try {
+    raw = text ? JSON.parse(text) : {};
+  } catch (parseErr) {
+    raw = text;
+  }
   if (!res.ok) {
     const message = (raw && typeof raw === 'object' && raw.error)
       ? raw.error
