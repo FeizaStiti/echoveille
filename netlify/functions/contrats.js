@@ -1,4 +1,4 @@
-const { requireAuth } = require('./utils/auth');
+const { requireAuth, getSessionUser } = require('./utils/auth');
 const { query } = require('./utils/db');
 const { generateVisitDates } = require('./utils/schedule');
 
@@ -60,10 +60,11 @@ exports.handler = async (event) => {
       if (!maintenance_id) {
         return { statusCode: 400, body: JSON.stringify({ error: 'maintenance_id manquant' }) };
       }
+      const user = getSessionUser(event);
       try {
         await query(
-          `update maintenances set statut = 'fait', date_effective = $1, notes = $2 where id = $3`,
-          [date_effective || new Date().toISOString().slice(0, 10), notes || null, maintenance_id]
+          `update maintenances set statut = 'fait', date_effective = $1, notes = $2, technicien_id = $3 where id = $4`,
+          [date_effective || new Date().toISOString().slice(0, 10), notes || null, user ? user.id : null, maintenance_id]
         );
         return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) };
       } catch (e) {
