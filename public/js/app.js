@@ -74,4 +74,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.nav-list a').forEach((a) => {
     if (a.getAttribute('href') === current) a.classList.add('active');
   });
+
+  const whoami = document.querySelector('[data-whoami]');
+  if (whoami) {
+    api('me').then((user) => {
+      whoami.textContent = user && user.nom_complet ? `Connecté : ${user.nom_complet}` : '';
+    }).catch(() => {});
+  }
 });
