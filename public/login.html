@@ -35,12 +35,19 @@
     <form class="login-form" id="loginForm">
       <h1>EchoVeille</h1>
       <p class="sub">Suivi des échographes &amp; contrats de maintenance</p>
-      <div class="login-error" id="loginError">Mot de passe incorrect.</div>
+      <div class="login-error" id="loginError">Identifiants incorrects.</div>
       <div class="field">
-        <label for="password">Mot de passe d'accès</label>
-        <input type="password" id="password" name="password" placeholder="••••••••" required autofocus>
+        <label for="nom_utilisateur">Nom d'utilisateur</label>
+        <input type="text" id="nom_utilisateur" name="nom_utilisateur" placeholder="ex. feiza" required autofocus autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password">
       </div>
       <button type="submit" class="btn btn-primary" id="loginBtn">Se connecter</button>
+      <p style="text-align:center; margin-top:16px; font-size:12.5px;">
+        <a href="/setup.html" style="color: var(--ink-soft);">Première utilisation ? Créer le compte administrateur</a>
+      </p>
     </form>
   </div>
 
@@ -55,15 +62,20 @@
       btn.disabled = true;
       btn.textContent = 'Connexion…';
       try {
+        const nom_utilisateur = document.getElementById('nom_utilisateur').value;
         const password = document.getElementById('password').value;
         const res = await fetch('/.netlify/functions/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password }),
+          body: JSON.stringify({ nom_utilisateur, password }),
         });
-        if (!res.ok) throw new Error('bad');
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || 'bad');
+        }
         window.location.href = '/dashboard.html';
       } catch (err) {
+        errorBox.textContent = err.message === 'bad' ? 'Identifiants incorrects.' : err.message;
         errorBox.classList.add('show');
         btn.disabled = false;
         btn.textContent = 'Se connecter';
