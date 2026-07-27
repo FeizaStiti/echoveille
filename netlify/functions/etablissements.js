@@ -19,8 +19,9 @@ exports.handler = async (event) => {
        limit 20`,
       [`%${search}%`]
     );
-    return { statusCode: 200, body: JSON.stringify(result.rows) };
+    return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result.rows) };
   } catch (e) {
+    console.error('ERREUR FONCTION:', e);
     return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
   }
 };
