@@ -52,6 +52,7 @@ exports.handler = async (event) => {
       }),
     };
   } catch (e) {
+    console.error('ERREUR FONCTION:', e);
     return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
   }
 };
