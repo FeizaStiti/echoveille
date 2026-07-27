@@ -68,14 +68,19 @@
 async function load() {
   try {
     const data = await api('dashboard');
+    if (!data || !data.stats) {
+      throw new Error('Réponse inattendue du serveur : ' + JSON.stringify(data));
+    }
     document.getElementById('statEcho').textContent = data.stats.echographes;
     document.getElementById('statEtab').textContent = data.stats.etablissements;
     document.getElementById('statContrats').textContent = data.stats.contrats_actifs;
 
-    renderAlertList('alertList', 'alertCount', data.alertes_48h, 'badge-amber');
-    renderAlertList('lateList', 'lateCount', data.retards, 'badge-red');
+    renderAlertList('alertList', 'alertCount', data.alertes_48h || [], 'badge-amber');
+    renderAlertList('lateList', 'lateCount', data.retards || [], 'badge-red');
   } catch (e) {
     showToast(e.message, 'error');
+    document.getElementById('alertList').innerHTML = `<div class="empty-state">${e.message}</div>`;
+    document.getElementById('lateList').innerHTML = `<div class="empty-state">${e.message}</div>`;
   }
 }
 
