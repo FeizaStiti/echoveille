@@ -40,7 +40,7 @@ exports.handler = async (event) => {
       const result = await query(
         `select e.id, e.marque, e.type_appareil, e.numero_serie, e.date_installation, e.garantie_fin,
                 e.fiche_travail_key, e.fiche_travail_nom, e.bon_livraison_key, e.bon_livraison_nom,
-                et.nom as etablissement_nom, et.type as etablissement_type
+                et.nom as etablissement_nom, et.type as etablissement_type, et.ville as etablissement_ville
          from echographes e
          join etablissements et on et.id = e.etablissement_id
          order by e.created_at desc`
@@ -101,6 +101,73 @@ exports.handler = async (event) => {
       if (e.code === '23505') {
         return { statusCode: 409, body: JSON.stringify({ error: 'Ce numéro de série existe déjà.' }) };
       }
+      console.error('ERREUR FONCTION:', e);
+      return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
+    }
+  }
+
+  if (event.httpMethod === 'PUT') {
+    const id = event.queryStringParameters && event.queryStringParameters.id;
+    if (!id) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'id manquant' }) };
+    }
+    let body;
+    try {
+      body = JSON.parse(event.body || '{}');
+    } catch (e) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'Requête invalide' }) };
+    }
+
+    const {
+      marque, type_appareil, numero_serie, date_installation, garantie_fin,
+      etablissement_nom, etablissement_type, etablissement_ville,
+    } = body;
+
+    if (!marque || !type_appareil || !numero_serie || !date_installation || !etablissement_nom || !etablissement_type) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'Champs obligatoires manquants.' }) };
+    }
+
+    try {
+      let etabResult = await query(`select id from etablissements where nom = $1`, [etablissement_nom]);
+      let etablissementId;
+      if (etabResult.rows.length > 0) {
+        etablissementId = etabResult.rows[0].id;
+        if (etablissement_ville) {
+          await query(`update etablissements set ville = $1, type = $2 where id = $3`, [etablissement_ville, etablissement_type, etablissementId]);
+        }
+      } else {
+        const inserted = await query(
+          `insert into etablissements (nom, type, ville) values ($1, $2, $3) returning id`,
+          [etablissement_nom, etablissement_type, etablissement_ville || null]
+        );
+        etablissementId = inserted.rows[0].id;
+      }
+
+      await query(
+        `update echographes set marque=$1, type_appareil=$2, numero_serie=$3, etablissement_id=$4,
+         date_installation=$5, garantie_fin=$6 where id=$7`,
+        [marque, type_appareil, numero_serie, etablissementId, date_installation, garantie_fin || null, id]
+      );
+
+      return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) };
+    } catch (e) {
+      if (e.code === '23505') {
+        return { statusCode: 409, body: JSON.stringify({ error: 'Ce numéro de série existe déjà.' }) };
+      }
+      console.error('ERREUR FONCTION:', e);
+      return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
+    }
+  }
+
+  if (event.httpMethod === 'DELETE') {
+    const id = event.queryStringParameters && event.queryStringParameters.id;
+    if (!id) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'id manquant' }) };
+    }
+    try {
+      await query(`delete from echographes where id = $1`, [id]);
+      return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) };
+    } catch (e) {
       console.error('ERREUR FONCTION:', e);
       return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
     }
