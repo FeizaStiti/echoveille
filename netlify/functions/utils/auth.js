@@ -4,8 +4,13 @@ const cookie = require('cookie');
 const COOKIE_NAME = 'ev_session';
 const SECRET = process.env.APP_SECRET || 'dev-secret-change-me';
 
-function signSession() {
-  const token = jwt.sign({ ok: true }, SECRET, { expiresIn: '12h' });
+function signSession(user) {
+  // user: { id, nom_utilisateur, nom_complet }
+  const token = jwt.sign(
+    { sub: user.id, nom_utilisateur: user.nom_utilisateur, nom_complet: user.nom_complet },
+    SECRET,
+    { expiresIn: '12h' }
+  );
   return cookie.serialize(COOKIE_NAME, token, {
     httpOnly: true,
     secure: true,
@@ -25,17 +30,21 @@ function clearSessionCookie() {
   });
 }
 
-function isAuthenticated(event) {
+function getSessionUser(event) {
   const header = event.headers.cookie || event.headers.Cookie || '';
   const cookies = cookie.parse(header);
   const token = cookies[COOKIE_NAME];
-  if (!token) return false;
+  if (!token) return null;
   try {
-    jwt.verify(token, SECRET);
-    return true;
+    const payload = jwt.verify(token, SECRET);
+    return { id: payload.sub, nom_utilisateur: payload.nom_utilisateur, nom_complet: payload.nom_complet };
   } catch (e) {
-    return false;
+    return null;
   }
+}
+
+function isAuthenticated(event) {
+  return !!getSessionUser(event);
 }
 
 function requireAuth(event) {
@@ -48,4 +57,4 @@ function requireAuth(event) {
   return null;
 }
 
-module.exports = { signSession, clearSessionCookie, isAuthenticated, requireAuth, COOKIE_NAME };
+module.exports = { signSession, clearSessionCookie, isAuthenticated, requireAuth, getSessionUser, COOKIE_NAME };
