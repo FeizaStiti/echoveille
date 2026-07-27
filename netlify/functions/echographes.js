@@ -34,7 +34,7 @@ exports.handler = async (event) => {
           `select * from contrats where echographe_id = $1 order by created_at desc`,
           [id]
         );
-        return { statusCode: 200, body: JSON.stringify({ ...result.rows[0], contrats: contrats.rows }) };
+        return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...result.rows[0], contrats: contrats.rows }) };
       }
 
       const result = await query(
@@ -45,8 +45,9 @@ exports.handler = async (event) => {
          join etablissements et on et.id = e.etablissement_id
          order by e.created_at desc`
       );
-      return { statusCode: 200, body: JSON.stringify(result.rows) };
+      return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result.rows) };
     } catch (e) {
+      console.error('ERREUR FONCTION:', e);
       return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
     }
   }
@@ -95,11 +96,12 @@ exports.handler = async (event) => {
          ficheSaved.key, ficheSaved.nom, bonSaved.key, bonSaved.nom]
       );
 
-      return { statusCode: 201, body: JSON.stringify({ id: result.rows[0].id }) };
+      return { statusCode: 201, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: result.rows[0].id }) };
     } catch (e) {
       if (e.code === '23505') {
         return { statusCode: 409, body: JSON.stringify({ error: 'Ce numéro de série existe déjà.' }) };
       }
+      console.error('ERREUR FONCTION:', e);
       return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
     }
   }
