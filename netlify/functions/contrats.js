@@ -25,7 +25,7 @@ exports.handler = async (event) => {
           `select * from maintenances where contrat_id = $1 order by numero_visite asc`,
           [id]
         );
-        return { statusCode: 200, body: JSON.stringify({ ...contrat.rows[0], maintenances: maintenances.rows }) };
+        return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...contrat.rows[0], maintenances: maintenances.rows }) };
       }
 
       const result = await query(
@@ -38,8 +38,9 @@ exports.handler = async (event) => {
          join etablissements et on et.id = e.etablissement_id
          order by c.created_at desc`
       );
-      return { statusCode: 200, body: JSON.stringify(result.rows) };
+      return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result.rows) };
     } catch (e) {
+      console.error('ERREUR FONCTION:', e);
       return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
     }
   }
@@ -64,8 +65,9 @@ exports.handler = async (event) => {
           `update maintenances set statut = 'fait', date_effective = $1, notes = $2 where id = $3`,
           [date_effective || new Date().toISOString().slice(0, 10), notes || null, maintenance_id]
         );
-        return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+        return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) };
       } catch (e) {
+        console.error('ERREUR FONCTION:', e);
         return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
       }
     }
@@ -96,8 +98,9 @@ exports.handler = async (event) => {
             [newContratId, i + 1, dates[i]]
           );
         }
-        return { statusCode: 201, body: JSON.stringify({ id: newContratId }) };
+        return { statusCode: 201, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: newContratId }) };
       } catch (e) {
+        console.error('ERREUR FONCTION:', e);
         return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
       }
     }
@@ -125,8 +128,9 @@ exports.handler = async (event) => {
           [contratId, i + 1, dates[i]]
         );
       }
-      return { statusCode: 201, body: JSON.stringify({ id: contratId, planning: dates }) };
+      return { statusCode: 201, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: contratId, planning: dates }) };
     } catch (e) {
+      console.error('ERREUR FONCTION:', e);
       return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
     }
   }
