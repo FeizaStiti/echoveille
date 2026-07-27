@@ -105,6 +105,53 @@ exports.handler = async (event) => {
       }
     }
 
+    if (action === 'modifier') {
+      const { contrat_id, type_contrat, frequence_par_an, date_premiere_maintenance } = body;
+      if (!contrat_id || !type_contrat || !frequence_par_an || !date_premiere_maintenance) {
+        return { statusCode: 400, body: JSON.stringify({ error: 'Champs obligatoires manquants.' }) };
+      }
+      if (![2, 3, 4].includes(Number(frequence_par_an))) {
+        return { statusCode: 400, body: JSON.stringify({ error: 'La fréquence doit être 2, 3 ou 4 fois par an.' }) };
+      }
+      try {
+        const existing = await query(`select id from contrats where id = $1`, [contrat_id]);
+        if (existing.rows.length === 0) {
+          return { statusCode: 404, body: JSON.stringify({ error: 'Contrat introuvable' }) };
+        }
+        await query(
+          `update contrats set type_contrat=$1, frequence_par_an=$2, date_premiere_maintenance=$3 where id=$4`,
+          [type_contrat, Number(frequence_par_an), date_premiere_maintenance, contrat_id]
+        );
+        // Le planning est régénéré entièrement (les visites déjà marquées "faites" sont remplacées)
+        await query(`delete from maintenances where contrat_id = $1`, [contrat_id]);
+        const dates = generateVisitDates(date_premiere_maintenance, Number(frequence_par_an));
+        for (let i = 0; i < dates.length; i++) {
+          await query(
+            `insert into maintenances (contrat_id, numero_visite, date_prevue) values ($1,$2,$3)`,
+            [contrat_id, i + 1, dates[i]]
+          );
+        }
+        return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) };
+      } catch (e) {
+        console.error('ERREUR FONCTION:', e);
+        return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
+      }
+    }
+
+    if (action === 'supprimer') {
+      const { contrat_id } = body;
+      if (!contrat_id) {
+        return { statusCode: 400, body: JSON.stringify({ error: 'contrat_id manquant' }) };
+      }
+      try {
+        await query(`delete from contrats where id = $1`, [contrat_id]);
+        return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) };
+      } catch (e) {
+        console.error('ERREUR FONCTION:', e);
+        return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
+      }
+    }
+
     // Création d'un nouveau contrat
     const { echographe_id, type_contrat, frequence_par_an, date_premiere_maintenance } = body;
     if (!echographe_id || !type_contrat || !frequence_par_an || !date_premiere_maintenance) {
