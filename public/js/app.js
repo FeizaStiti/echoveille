@@ -11,11 +11,14 @@ async function api(path, options = {}) {
     return Promise.reject(new Error('Session expirée'));
   }
   const isJson = (res.headers.get('content-type') || '').includes('application/json');
-  const data = isJson ? await res.json() : await res.text();
+  const raw = isJson ? await res.json() : await res.text();
   if (!res.ok) {
-    throw new Error((data && data.error) || 'Une erreur est survenue.');
+    const message = (raw && typeof raw === 'object' && raw.error)
+      ? raw.error
+      : `Erreur serveur (${res.status})${typeof raw === 'string' && raw ? ' : ' + raw.slice(0, 200) : ''}`;
+    throw new Error(message);
   }
-  return data;
+  return raw;
 }
 
 function showToast(message, type = 'ok') {
